@@ -2,14 +2,27 @@
 
 const express = require('express');
 const taskStore = require('../store/taskStore');
-const { createTaskSchema, updateTaskSchema, updateStatusSchema } = require('../schemas/taskSchema');
+const { createTaskSchema, updateTaskSchema, updateStatusSchema, taskQuerySchema } = require('../schemas/taskSchema');
 const { NotFoundError } = require('../middleware/errorHandler');
 
 const router = express.Router();
 
-// GET /tasks - list all tasks
-router.get('/', (req, res) => {
-  res.json(taskStore.getAll());
+// GET /tasks - list all tasks, optionally filtered by status query parameter
+router.get('/', (req, res, next) => {
+  try {
+    const { status } = taskQuerySchema.parse(req.query);
+    if (status !== undefined) {
+      return res.json(taskStore.getByStatus(status));
+    }
+    res.json(taskStore.getAll());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /tasks/stats - return task statistics
+router.get('/stats', (req, res) => {
+  res.json(taskStore.getStats());
 });
 
 // GET /tasks/:id - get a single task

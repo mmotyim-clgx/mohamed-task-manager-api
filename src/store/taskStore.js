@@ -43,6 +43,37 @@ function remove(id) {
   return true;
 }
 
+/**
+ * Returns all tasks that match the given status.
+ * @param {string} status - The status value to filter by ('todo', 'in-progress', 'done').
+ * @returns {Array<{id: string, title: string, description: string, status: string, createdAt: string, updatedAt: string}>}
+ */
+function getByStatus(status) {
+  return tasks.filter((task) => task.status === status);
+}
+
+/**
+ * Returns summary statistics for all tasks.
+ * @returns {{ total: number, byStatus: { todo: number, inProgress: number, done: number }, lastCreated: object|null }}
+ */
+function getStats() {
+  const total = tasks.length;
+  const { byStatus, lastCreated } = tasks.reduce(
+    (acc, t) => {
+      if (t.status === 'todo') acc.byStatus.todo += 1;
+      else if (t.status === 'in-progress') acc.byStatus.inProgress += 1;
+      else if (t.status === 'done') acc.byStatus.done += 1;
+
+      if (!acc.lastCreated || t.createdAt > acc.lastCreated.createdAt) {
+        acc.lastCreated = t;
+      }
+      return acc;
+    },
+    { byStatus: { todo: 0, inProgress: 0, done: 0 }, lastCreated: null },
+  );
+  return { total, byStatus, lastCreated };
+}
+
 function clear() {
   tasks.length = 0;
 }
@@ -50,6 +81,8 @@ function clear() {
 module.exports = {
   getAll,
   getById,
+  getByStatus,
+  getStats,
   create,
   update,
   remove,
