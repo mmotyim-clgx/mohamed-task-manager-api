@@ -41,6 +41,59 @@ describe('GET /tasks', () => {
     expect(response.body[0]).toHaveProperty('createdAt');
     expect(response.body[0]).toHaveProperty('updatedAt');
   });
+
+  it('should return only tasks matching the status filter', async () => {
+    taskStore.create({ title: 'Todo Task', status: 'todo' });
+    taskStore.create({ title: 'In Progress Task', status: 'in-progress' });
+    taskStore.create({ title: 'Done Task', status: 'done' });
+
+    const response = await request(app).get('/tasks?status=todo');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe('Todo Task');
+    expect(response.body[0].status).toBe('todo');
+  });
+
+  it('should return all matching tasks when multiple tasks share the same status', async () => {
+    taskStore.create({ title: 'Todo 1', status: 'todo' });
+    taskStore.create({ title: 'Todo 2', status: 'todo' });
+    taskStore.create({ title: 'Done Task', status: 'done' });
+
+    const response = await request(app).get('/tasks?status=todo');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(2);
+    expect(response.body.every((t) => t.status === 'todo')).toBe(true);
+  });
+
+  it('should return an empty array when no tasks match the status filter', async () => {
+    taskStore.create({ title: 'Done Task', status: 'done' });
+
+    const response = await request(app).get('/tasks?status=todo');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it('should return 400 when status filter is invalid', async () => {
+    const response = await request(app).get('/tasks?status=invalid');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error', 'Validation failed');
+    expect(response.body.details).toBeDefined();
+  });
+
+  it('should filter by in-progress status', async () => {
+    taskStore.create({ title: 'In Progress Task', status: 'in-progress' });
+    taskStore.create({ title: 'Todo Task', status: 'todo' });
+
+    const response = await request(app).get('/tasks?status=in-progress');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].status).toBe('in-progress');
+  });
 });
 
 describe('GET /tasks/:id', () => {
@@ -532,6 +585,84 @@ describe('DELETE /tasks/:id', () => {
 
     const secondDelete = await request(app).delete(`/tasks/${task.id}`);
     expect(secondDelete.status).toBe(404);
+  });
+});
+
+describe('GET /tasks/stats', () => {
+  beforeEach(() => {
+    taskStore.clear();
+  });
+
+  it('should return zero counts and null lastCreated when no tasks exist', async () => {
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      total: 0,
+      byStatus: { todo: 0, inProgress: 0, done: 0 },
+      lastCreated: null,
+    });
+  });
+
+  it('should return correct total count', async () => {
+    taskStore.create({ title: 'Task 1', status: 'todo' });
+    taskStore.create({ title: 'Task 2', status: 'done' });
+
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('should return correct byStatus counts', async () => {
+    taskStore.create({ title: 'Todo 1', status: 'todo' });
+    taskStore.create({ title: 'Todo 2', status: 'todo' });
+    taskStore.create({ title: 'In Progress', status: 'in-progress' });
+    taskStore.create({ title: 'Done', status: 'done' });
+
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.byStatus).toEqual({ todo: 2, inProgress: 1, done: 1 });
+  });
+
+  it('should return the most recently created task as lastCreated', async () => {
+    taskStore.create({ title: 'First Task', status: 'todo' });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const latest = taskStore.create({ title: 'Latest Task', status: 'done' });
+
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.lastCreated).toHaveProperty('id', latest.id);
+    expect(response.body.lastCreated).toHaveProperty('title', 'Latest Task');
+  });
+
+  it('should return full task object in lastCreated', async () => {
+    const task = taskStore.create({ title: 'Only Task', status: 'todo' });
+
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.lastCreated).toMatchObject({
+      id: task.id,
+      title: 'Only Task',
+      status: 'todo',
+    });
+    expect(response.body.lastCreated).toHaveProperty('createdAt');
+    expect(response.body.lastCreated).toHaveProperty('updatedAt');
+  });
+
+  it('should update stats correctly after creating and deleting tasks', async () => {
+    const task1 = taskStore.create({ title: 'Task 1', status: 'todo' });
+    taskStore.create({ title: 'Task 2', status: 'done' });
+    taskStore.remove(task1.id);
+
+    const response = await request(app).get('/tasks/stats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.byStatus).toEqual({ todo: 0, inProgress: 0, done: 1 });
   });
 });
 

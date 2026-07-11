@@ -4,6 +4,10 @@ const { z } = require('zod');
 
 const statusEnum = z.enum(['todo', 'in-progress', 'done']);
 
+const taskQuerySchema = z.object({
+  status: statusEnum.optional(),
+});
+
 const createTaskSchema = z.object({
   title: z
     .string({ error: 'title is required' })
@@ -34,6 +38,8 @@ const updateStatusSchema = z.object({
 });
 
 module.exports = {
+  statusEnum,
+  taskQuerySchema,
   createTaskSchema,
   updateTaskSchema,
   updateStatusSchema,
