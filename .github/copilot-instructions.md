@@ -1,0 +1,8 @@
+- Language: JavaScript (ES2022+, no TypeScript)
+- Framework: Express.js with Zod validation
+- Testing: Jest with describe/it blocks, aim for >80% coverage
+- Error handling: Always use the AppError pattern from src/middleware/errorHandler.js
+- Style: Use const over let, arrow functions, async/await (no callbacks)
+- Naming: camelCase for variables/functions, PascalCase for classes
+- All route handlers must validate input before processing
+- Include JSDoc comments on all exported functions
