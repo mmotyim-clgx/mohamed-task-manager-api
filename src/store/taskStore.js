@@ -58,15 +58,19 @@ function getByStatus(status) {
  */
 function getStats() {
   const total = tasks.length;
-  const byStatus = {
-    todo: tasks.filter((t) => t.status === 'todo').length,
-    inProgress: tasks.filter((t) => t.status === 'in-progress').length,
-    done: tasks.filter((t) => t.status === 'done').length,
-  };
-  const lastCreated =
-    total === 0
-      ? null
-      : tasks.reduce((latest, t) => (t.createdAt > latest.createdAt ? t : latest), tasks[0]);
+  const { byStatus, lastCreated } = tasks.reduce(
+    (acc, t) => {
+      if (t.status === 'todo') acc.byStatus.todo += 1;
+      else if (t.status === 'in-progress') acc.byStatus.inProgress += 1;
+      else if (t.status === 'done') acc.byStatus.done += 1;
+
+      if (!acc.lastCreated || t.createdAt > acc.lastCreated.createdAt) {
+        acc.lastCreated = t;
+      }
+      return acc;
+    },
+    { byStatus: { todo: 0, inProgress: 0, done: 0 }, lastCreated: null },
+  );
   return { total, byStatus, lastCreated };
 }
 
