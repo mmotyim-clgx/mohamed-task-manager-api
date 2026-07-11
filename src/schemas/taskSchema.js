@@ -5,7 +5,11 @@ const { z } = require('zod');
 const statusEnum = z.enum(['todo', 'in-progress', 'done']);
 
 const createTaskSchema = z.object({
-  title: z.string().trim().min(1, 'title is required').max(100, 'title must be at most 100 characters'),
+  title: z
+    .string({ error: 'title is required' })
+    .trim()
+    .min(1, 'title is required')
+    .max(100, 'title must be at most 100 characters'),
   description: z.string().trim().max(500, 'description must be at most 500 characters').optional().default(''),
   status: statusEnum.optional().default('todo'),
 });
